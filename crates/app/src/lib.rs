@@ -1,46 +1,11 @@
+pub mod config;
 pub mod metrics;
 
-use app_core::health::{HealthConfig, HealthService};
+use app_core::health::HealthService;
 use app_core::{App, AppManager};
-use metrics::{MetricsConfig, MetricsService, SystemMetricsCollector, TokioMetricsCollector};
-use serde::Deserialize;
+use metrics::{MetricsService, SystemMetricsCollector, TokioMetricsCollector};
 
-/// Top-level application configuration.
-///
-/// In production this would be loaded from a YAML/TOML config file.
-/// For the bootstrap, we construct it from CLI args with sensible defaults.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AppConfig {
-    pub service_name: String,
-
-    /// Health endpoint settings
-    #[serde(default)]
-    pub health: HealthConfig,
-
-    /// Metrics endpoint settings
-    #[serde(default)]
-    pub metrics: MetricsConfig,
-
-    /// Tracing / OpenTelemetry settings
-    #[serde(default)]
-    pub tracing: TracingConfig,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct TracingConfig {
-    /// Whether OpenTelemetry export is enabled
-    #[serde(default)]
-    pub enabled: bool,
-
-    /// OTLP endpoint (e.g. "http://localhost:4317")
-    #[serde(default = "default_otlp_endpoint")]
-    pub otlp_endpoint: String,
-}
-
-fn default_otlp_endpoint() -> String {
-    "http://localhost:4317".to_string()
-}
+pub use config::{AppConfig, TracingConfig, load_config};
 
 /// Bootstrap the application with all infrastructure services pre-wired.
 ///

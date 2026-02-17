@@ -72,13 +72,13 @@ ci: fmt-check clippy test
 
 # --- Run ---
 
-# Run the application
+# Run the application (uses local config by default)
 run *ARGS:
-    cargo run -- {{ARGS}}
+    cargo run -- --config docker/local/config.yaml {{ARGS}}
 
 # Run with local config
 run-local:
-    cargo run -- --log-level info
+    cargo run -- --config docker/local/config.yaml --log-level info
 
 # --- Observability ---
 

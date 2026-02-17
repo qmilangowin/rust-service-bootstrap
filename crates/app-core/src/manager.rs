@@ -4,6 +4,7 @@ use std::error::Error;
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
+use tokio::task::AbortHandle;
 use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Display)]
@@ -101,6 +102,7 @@ impl App {
         } = self;
 
         let mut join_set = tokio::task::JoinSet::new();
+        let mut managed_handles: Vec<AbortHandle> = Vec::new();
 
         for entry in services {
             let child_token = cancellation_token.child_token();
@@ -113,12 +115,19 @@ impl App {
         }
 
         for entry in tasks {
-            let TaskEntry { name, run, .. } = entry;
+            let TaskEntry {
+                name,
+                run,
+                shutdown_type,
+            } = entry;
             tracing::info!(name = %name, "starting task");
-            join_set.spawn(async move {
+            let handle = join_set.spawn(async move {
                 let result = run().await;
                 (name, result)
             });
+            if matches!(shutdown_type, ShutdownType::Managed) {
+                managed_handles.push(handle);
+            }
         }
 
         running_status.update(ServiceStatus::Ready);
@@ -127,13 +136,28 @@ impl App {
         cancellation_token.cancelled().await;
 
         running_status.update(ServiceStatus::Closing);
+
+        // Abort managed tasks immediately — they are background loops
+        // (e.g. metrics collectors) that have no graceful shutdown path.
+        for handle in &managed_handles {
+            handle.abort();
+        }
+
         tracing::info!("shutdown signal received, draining tasks");
 
         let drain = async {
             while let Some(result) = join_set.join_next().await {
                 match result {
-                    Ok((name, Ok(()))) => tracing::info!(name = %name, "completed"),
-                    Ok((name, Err(e))) => tracing::error!(name = %name, error = %e, "failed"),
+                    Ok((name, Ok(()))) => tracing::info!(name = %name, "stopped"),
+                    Ok((name, Err(e))) => {
+                        // During shutdown, service exit errors are expected
+                        // (e.g. actix-web reports socket errors on macOS during teardown).
+                        tracing::warn!(name = %name, error = %e, "stopped with error");
+                    }
+                    Err(e) if e.is_cancelled() => {
+                        // Managed tasks are aborted on shutdown — this is expected.
+                        tracing::debug!(error = %e, "managed task cancelled");
+                    }
                     Err(e) => tracing::error!(error = %e, "task panicked"),
                 }
             }
