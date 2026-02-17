@@ -21,8 +21,8 @@ serde = { workspace = true }
 serde_yaml = { workspace = true }
 sysinfo = { workspace = true }
 tokio = { workspace = true }
+tokio-graceful-shutdown = { workspace = true }
 tokio-metrics = { workspace = true }
-tokio-util = { workspace = true }
 tracing = { workspace = true }
 tracing-opentelemetry = { workspace = true }
 tracing-subscriber = { workspace = true }

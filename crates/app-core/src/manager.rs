@@ -1,11 +1,9 @@
-use crate::{RunningStatus, Service, ServiceStatus, ShutdownType, StatusManager, Task, TaskResult};
+use crate::{RunningStatus, ServiceStatus, StatusManager};
 use derive_more::{Debug, Display};
 use std::error::Error;
-use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
-use tokio::task::AbortHandle;
-use tokio_util::sync::CancellationToken;
+use tokio_graceful_shutdown::{SubsystemBuilder, SubsystemHandle, Toplevel};
 
 #[derive(Debug, Display)]
 #[debug("{_0}")]
@@ -32,46 +30,59 @@ impl Error for BoxError {
 #[display("{_0}")]
 pub struct StringError(pub String);
 
-/// Trait for application task management.
-/// Services use this to register their tasks with the app.
-pub trait AppManager {
-    fn add_task(self, task: impl Task<BoxError> + 'static) -> Self;
+/// A boxed subsystem function for type-erasure.
+///
+/// Uses a higher-ranked lifetime so the returned future can borrow the handle.
+type SubsystemFn = Box<
+    dyn for<'a> FnOnce(
+            &'a mut SubsystemHandle,
+        ) -> Pin<
+            Box<dyn std::future::Future<Output = Result<(), BoxError>> + Send + 'a>,
+        > + Send
+        + Sync,
+>;
 
-    fn add_service(
-        self,
-        name: String,
-        service: impl Service<Output = Result<(), BoxError>> + 'static,
-    ) -> Self;
+struct SubsystemEntry {
+    name: String,
+    run: SubsystemFn,
+}
+
+/// Trait for application task management.
+///
+/// Services use this to register their subsystems with the app.
+/// The trait is intentionally implementation-agnostic: the current
+/// backend is `tokio-graceful-shutdown` but it could be swapped
+/// for another crate or a hand-rolled implementation.
+pub trait AppManager {
+    /// Register a named subsystem.
+    ///
+    /// The closure receives a [`SubsystemHandle`] which provides
+    /// `on_shutdown_requested()` / `create_cancellation_token()` for
+    /// cooperative cancellation.
+    ///
+    /// Callers must `Box::pin` the returned future so it can be
+    /// type-erased:
+    ///
+    /// ```ignore
+    /// app.add_subsystem("name", |subsys| Box::pin(my_fn(subsys, arg)))
+    /// ```
+    fn add_subsystem<F>(self, name: impl Into<String>, f: F) -> Self
+    where
+        F: for<'a> FnOnce(
+                &'a mut SubsystemHandle,
+            ) -> Pin<
+                Box<dyn std::future::Future<Output = Result<(), BoxError>> + Send + 'a>,
+            > + Send
+            + Sync
+            + 'static;
 
     fn set_graceful_shutdown_timeout(self, timeout: Duration) -> Self;
-    fn cancellation_token(&self) -> CancellationToken;
     fn running_status(&self) -> RunningStatus;
 }
 
-type TaskFn =
-    Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = TaskResult<BoxError>> + Send>> + Send>;
-type ServiceFn = Box<
-    dyn FnOnce(CancellationToken) -> Pin<Box<dyn Future<Output = Result<(), BoxError>> + Send>>
-        + Send,
->;
-
-struct TaskEntry {
-    name: String,
-    #[allow(dead_code)]
-    shutdown_type: ShutdownType,
-    run: TaskFn,
-}
-
-struct ServiceEntry {
-    name: String,
-    run: ServiceFn,
-}
-
 pub struct App {
-    tasks: Vec<TaskEntry>,
-    services: Vec<ServiceEntry>,
+    subsystems: Vec<SubsystemEntry>,
     graceful_shutdown_timeout: Duration,
-    cancellation_token: CancellationToken,
     running_status: RunningStatus,
 }
 
@@ -84,92 +95,33 @@ impl Default for App {
 impl App {
     pub fn new() -> Self {
         Self {
-            tasks: Vec::new(),
-            services: Vec::new(),
+            subsystems: Vec::new(),
             graceful_shutdown_timeout: Duration::from_secs(30),
-            cancellation_token: CancellationToken::new(),
             running_status: RunningStatus::new(),
         }
     }
 
-    pub async fn run(self) -> Result<(), BoxError> {
+    pub async fn run(self) -> Result<(), Box<dyn Error>> {
         let App {
-            tasks,
-            services,
+            subsystems,
             graceful_shutdown_timeout,
-            cancellation_token,
             running_status,
         } = self;
 
-        let mut join_set = tokio::task::JoinSet::new();
-        let mut managed_handles: Vec<AbortHandle> = Vec::new();
+        let rs = running_status.clone();
 
-        for entry in services {
-            let child_token = cancellation_token.child_token();
-            let ServiceEntry { name, run } = entry;
-            tracing::info!(name = %name, "starting service");
-            join_set.spawn(async move {
-                let result = run(child_token).await;
-                (name, result)
-            });
-        }
-
-        for entry in tasks {
-            let TaskEntry {
-                name,
-                run,
-                shutdown_type,
-            } = entry;
-            tracing::info!(name = %name, "starting task");
-            let handle = join_set.spawn(async move {
-                let result = run().await;
-                (name, result)
-            });
-            if matches!(shutdown_type, ShutdownType::Managed) {
-                managed_handles.push(handle);
+        Toplevel::new(async move |s: &mut SubsystemHandle| {
+            for entry in subsystems {
+                let SubsystemEntry { name, run } = entry;
+                s.start(SubsystemBuilder::new(name, run));
             }
-        }
 
-        running_status.update(ServiceStatus::Ready);
-        tracing::info!("application ready");
-
-        cancellation_token.cancelled().await;
-
-        running_status.update(ServiceStatus::Closing);
-
-        // Abort managed tasks immediately — they are background loops
-        // (e.g. metrics collectors) that have no graceful shutdown path.
-        for handle in &managed_handles {
-            handle.abort();
-        }
-
-        tracing::info!("shutdown signal received, draining tasks");
-
-        let drain = async {
-            while let Some(result) = join_set.join_next().await {
-                match result {
-                    Ok((name, Ok(()))) => tracing::info!(name = %name, "stopped"),
-                    Ok((name, Err(e))) => {
-                        // During shutdown, service exit errors are expected
-                        // (e.g. actix-web reports socket errors on macOS during teardown).
-                        tracing::warn!(name = %name, error = %e, "stopped with error");
-                    }
-                    Err(e) if e.is_cancelled() => {
-                        // Managed tasks are aborted on shutdown — this is expected.
-                        tracing::debug!(error = %e, "managed task cancelled");
-                    }
-                    Err(e) => tracing::error!(error = %e, "task panicked"),
-                }
-            }
-        };
-
-        if tokio::time::timeout(graceful_shutdown_timeout, drain)
-            .await
-            .is_err()
-        {
-            tracing::warn!("graceful shutdown timed out, aborting remaining tasks");
-            join_set.abort_all();
-        }
+            rs.update(ServiceStatus::Ready);
+            tracing::info!("application ready");
+        })
+        .catch_signals()
+        .handle_shutdown_requests(graceful_shutdown_timeout)
+        .await?;
 
         running_status.update(ServiceStatus::Shutdown);
         tracing::info!("application shutdown complete");
@@ -179,26 +131,19 @@ impl App {
 }
 
 impl AppManager for App {
-    fn add_task(mut self, task: impl Task<BoxError> + 'static) -> Self {
-        let name = task.name();
-        let shutdown_type = task.shutdown_type();
-        let boxed = Box::new(task);
-        self.tasks.push(TaskEntry {
-            name,
-            shutdown_type,
-            run: Box::new(move || Box::pin(boxed.run())),
-        });
-        self
-    }
-
-    fn add_service(
-        mut self,
-        name: String,
-        service: impl Service<Output = Result<(), BoxError>> + 'static,
-    ) -> Self {
-        self.services.push(ServiceEntry {
-            name,
-            run: Box::new(move |token| Box::pin(async move { service.start(token).await })),
+    fn add_subsystem<F>(mut self, name: impl Into<String>, f: F) -> Self
+    where
+        F: for<'a> FnOnce(
+                &'a mut SubsystemHandle,
+            ) -> Pin<
+                Box<dyn std::future::Future<Output = Result<(), BoxError>> + Send + 'a>,
+            > + Send
+            + Sync
+            + 'static,
+    {
+        self.subsystems.push(SubsystemEntry {
+            name: name.into(),
+            run: Box::new(f),
         });
         self
     }
@@ -206,10 +151,6 @@ impl AppManager for App {
     fn set_graceful_shutdown_timeout(mut self, timeout: Duration) -> Self {
         self.graceful_shutdown_timeout = timeout;
         self
-    }
-
-    fn cancellation_token(&self) -> CancellationToken {
-        self.cancellation_token.clone()
     }
 
     fn running_status(&self) -> RunningStatus {

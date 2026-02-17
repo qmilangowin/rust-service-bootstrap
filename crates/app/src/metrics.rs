@@ -3,7 +3,7 @@ use metrics_exporter_prometheus::{PrometheusBuilder, PrometheusHandle};
 use std::sync::Arc;
 use std::time::Duration;
 use sysinfo::System;
-use tokio_util::sync::CancellationToken;
+use tokio_graceful_shutdown::SubsystemHandle;
 
 /// Configuration for the metrics endpoint.
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -102,137 +102,96 @@ pub fn describe_tokio_metrics() {
     );
 }
 
-/// Metrics HTTP service that serves `/metrics` in Prometheus exposition format.
-pub struct MetricsService {
+/// Metrics HTTP subsystem that serves `/metrics` in Prometheus exposition format.
+pub async fn metrics_subsystem(
+    subsys: &mut SubsystemHandle,
     config: MetricsConfig,
     handle: PrometheusHandle,
-}
+) -> Result<(), app_core::BoxError> {
+    let handle = Arc::new(handle);
+    let bind = format!("{}:{}", config.bind_host, config.bind_port);
 
-impl MetricsService {
-    pub fn new(config: MetricsConfig, handle: PrometheusHandle) -> Self {
-        Self { config, handle }
-    }
-}
+    let server = actix_web::HttpServer::new(move || {
+        let handle = handle.clone();
+        actix_web::App::new().route(
+            "/metrics",
+            actix_web::web::get().to(move || {
+                let h = handle.clone();
+                async move { h.render() }
+            }),
+        )
+    })
+    .bind(&bind)
+    .map_err(app_core::BoxError::new)?;
 
-impl app_core::Service for MetricsService {
-    type Output = Result<(), app_core::BoxError>;
+    tracing::info!(addr = %bind, "metrics endpoint listening");
 
-    async fn start(&self, cancel: CancellationToken) -> Self::Output {
-        let handle = Arc::new(self.handle.clone());
-        let bind = format!("{}:{}", self.config.bind_host, self.config.bind_port);
+    let server = server.run();
+    let server_handle = server.handle();
 
-        let server = actix_web::HttpServer::new(move || {
-            let handle = handle.clone();
-            actix_web::App::new().route(
-                "/metrics",
-                actix_web::web::get().to(move || {
-                    let h = handle.clone();
-                    async move { h.render() }
-                }),
-            )
-        })
-        .bind(&bind)
-        .map_err(app_core::BoxError::new)?;
-
-        tracing::info!(addr = %bind, "metrics endpoint listening");
-
-        let server = server.run();
-        let server_handle = server.handle();
-
-        tokio::spawn(async move {
-            cancel.cancelled().await;
+    tokio::spawn({
+        let shutdown = subsys.create_cancellation_token();
+        async move {
+            shutdown.cancelled().await;
             server_handle.stop(true).await;
-        });
-
-        server.await.map_err(app_core::BoxError::new)
-    }
-}
-
-/// Background task that periodically collects system metrics (CPU, memory).
-pub struct SystemMetricsCollector {
-    interval: Duration,
-}
-
-impl SystemMetricsCollector {
-    pub fn new(interval: Duration) -> Self {
-        Self { interval }
-    }
-}
-
-impl app_core::Task<app_core::BoxError> for SystemMetricsCollector {
-    async fn run(self: Box<Self>) -> app_core::TaskResult<app_core::BoxError> {
-        let mut sys = System::new_all();
-        let mut interval = tokio::time::interval(self.interval);
-
-        loop {
-            interval.tick().await;
-            sys.refresh_cpu_all();
-            sys.refresh_memory();
-
-            let cpu_usage = sys.global_cpu_usage() as f64;
-            gauge!("system_cpu_usage_percent").set(cpu_usage);
-
-            let mem_used = sys.used_memory() as f64;
-            let mem_total = sys.total_memory() as f64;
-            gauge!("system_memory_used_bytes").set(mem_used);
-            gauge!("system_memory_total_bytes").set(mem_total);
         }
-    }
+    });
 
-    fn name(&self) -> String {
-        "system_metrics_collector".to_string()
-    }
+    server.await.map_err(app_core::BoxError::new)
+}
 
-    fn shutdown_type(&self) -> app_core::ShutdownType {
-        app_core::ShutdownType::Managed
+/// Background subsystem that periodically collects system metrics (CPU, memory).
+pub async fn system_metrics_subsystem(
+    subsys: &mut SubsystemHandle,
+    interval: Duration,
+) -> Result<(), app_core::BoxError> {
+    let mut sys = System::new_all();
+    let mut ticker = tokio::time::interval(interval);
+
+    loop {
+        tokio::select! {
+            _ = subsys.on_shutdown_requested() => return Ok(()),
+            _ = ticker.tick() => {}
+        }
+
+        sys.refresh_cpu_all();
+        sys.refresh_memory();
+
+        let cpu_usage = sys.global_cpu_usage() as f64;
+        gauge!("system_cpu_usage_percent").set(cpu_usage);
+
+        let mem_used = sys.used_memory() as f64;
+        let mem_total = sys.total_memory() as f64;
+        gauge!("system_memory_used_bytes").set(mem_used);
+        gauge!("system_memory_total_bytes").set(mem_total);
     }
 }
 
-/// Background task that periodically collects tokio runtime metrics.
+/// Background subsystem that periodically collects tokio runtime metrics.
 ///
 /// Requires `--cfg tokio_unstable` in rustflags (set via `.cargo/config.toml`).
-pub struct TokioMetricsCollector {
+pub async fn tokio_metrics_subsystem(
+    subsys: &mut SubsystemHandle,
     interval: Duration,
-    runtime_monitor: tokio_metrics::RuntimeMonitor,
-}
+) -> Result<(), app_core::BoxError> {
+    let runtime_monitor = tokio_metrics::RuntimeMonitor::new(&tokio::runtime::Handle::current());
 
-impl TokioMetricsCollector {
-    pub fn new(interval: Duration) -> Self {
-        let runtime_monitor =
-            tokio_metrics::RuntimeMonitor::new(&tokio::runtime::Handle::current());
-        Self {
-            interval,
-            runtime_monitor,
+    for sample in runtime_monitor.intervals() {
+        gauge!("tokio_workers_count").set(sample.workers_count as f64);
+        gauge!("tokio_total_park_count").set(sample.total_park_count as f64);
+        gauge!("tokio_total_steal_count").set(sample.total_steal_count as f64);
+        gauge!("tokio_total_polls_count").set(sample.total_polls_count as f64);
+        gauge!("tokio_total_busy_duration_seconds").set(sample.total_busy_duration.as_secs_f64());
+        gauge!("tokio_global_queue_depth").set(sample.global_queue_depth as f64);
+        gauge!("tokio_total_local_queue_depth").set(sample.total_local_queue_depth as f64);
+        gauge!("tokio_blocking_queue_depth").set(sample.blocking_queue_depth as f64);
+        gauge!("tokio_budget_forced_yield_count").set(sample.budget_forced_yield_count as f64);
+
+        tokio::select! {
+            _ = subsys.on_shutdown_requested() => return Ok(()),
+            _ = tokio::time::sleep(interval) => {}
         }
     }
-}
 
-impl app_core::Task<app_core::BoxError> for TokioMetricsCollector {
-    async fn run(self: Box<Self>) -> app_core::TaskResult<app_core::BoxError> {
-        for interval in self.runtime_monitor.intervals() {
-            gauge!("tokio_workers_count").set(interval.workers_count as f64);
-            gauge!("tokio_total_park_count").set(interval.total_park_count as f64);
-            gauge!("tokio_total_steal_count").set(interval.total_steal_count as f64);
-            gauge!("tokio_total_polls_count").set(interval.total_polls_count as f64);
-            gauge!("tokio_total_busy_duration_seconds")
-                .set(interval.total_busy_duration.as_secs_f64());
-            gauge!("tokio_global_queue_depth").set(interval.global_queue_depth as f64);
-            gauge!("tokio_total_local_queue_depth").set(interval.total_local_queue_depth as f64);
-            gauge!("tokio_blocking_queue_depth").set(interval.blocking_queue_depth as f64);
-            gauge!("tokio_budget_forced_yield_count")
-                .set(interval.budget_forced_yield_count as f64);
-
-            tokio::time::sleep(self.interval).await;
-        }
-
-        Ok(())
-    }
-
-    fn name(&self) -> String {
-        "tokio_metrics_collector".to_string()
-    }
-
-    fn shutdown_type(&self) -> app_core::ShutdownType {
-        app_core::ShutdownType::Managed
-    }
+    Ok(())
 }
