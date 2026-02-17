@@ -1,0 +1,19 @@
+[alias]
+# run commands as CI does
+ci-check = "check --all --all-targets --all-features"
+ci-clippy = "clippy --all --all-targets --all-features -- -Dwarnings -Adeprecated"
+ci-fmt = "fmt --all -- --check"
+ci-test-stub = "test --all --all-features test_stub -- --ignored"
+
+[net]
+git-fetch-with-cli = true
+
+[registry]
+global-credential-providers = ["cargo:token"]
+
+[registries]
+# Add registries as needed
+
+[build]
+rustflags = ["--cfg", "tokio_unstable"]
+rustdocflags = ["--cfg", "tokio_unstable"]

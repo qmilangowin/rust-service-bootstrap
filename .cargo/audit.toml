@@ -1,0 +1,5 @@
+[advisories]
+ignore = [
+    # proc-macro-error unmaintained — transitive dep, no action available
+    "RUSTSEC-2023-0071",
+]

@@ -1,0 +1,13 @@
+service_name: my-bootstrapped-app
+
+health:
+  bind_host: "0.0.0.0"
+  bind_port: 8080
+
+metrics:
+  bind_host: "0.0.0.0"
+  bind_port: 9090
+
+tracing:
+  enabled: false
+  otlp_endpoint: "http://localhost:4317"

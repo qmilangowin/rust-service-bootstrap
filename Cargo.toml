@@ -1,0 +1,52 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.dependencies]
+# Internal crates
+app-core = { path = "crates/app-core" }
+
+# crates.io
+actix-web = "4"
+clap = { version = "4.5.54", features = ["derive", "env"] }
+derive_more = { version = "2.1.1", features = ["debug", "display"] }
+metrics = "0.24"
+metrics-exporter-prometheus = "0.16"
+opentelemetry = "0.28"
+opentelemetry_sdk = { version = "0.28", features = ["rt-tokio"] }
+opentelemetry-otlp = { version = "0.28", features = ["grpc-tonic"] }
+serde = { version = "1.0", features = ["derive"] }
+sysinfo = "0.34"
+thiserror = "2.0.18"
+tokio = { version = "1.49.0", features = ["full"] }
+tokio-metrics = { version = "0.4", features = ["rt"] }
+tokio-stream = { version = "0.1.18", features = ["sync"] }
+tokio-util = "0.7.18"
+tracing = "0.1"
+tracing-opentelemetry = "0.29"
+tracing-subscriber = { version = "0.3", features = [
+    "env-filter",
+    "json",
+    "registry",
+] }
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+needless_pass_by_value = "warn"
+redundant_closure_for_method_calls = "warn"
+cloned_instead_of_copied = "warn"
+semicolon_if_nothing_returned = "warn"
+uninlined_format_args = "warn"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
