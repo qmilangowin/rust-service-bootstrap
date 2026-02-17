@@ -1,0 +1,33 @@
+version: 2
+
+updates:
+  # Cargo dependencies
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      tokio:
+        patterns:
+          - "tokio*"
+      serde:
+        patterns:
+          - "serde*"
+      actix:
+        patterns:
+          - "actix*"
+      tracing:
+        patterns:
+          - "tracing*"
+          - "opentelemetry*"
+      metrics:
+        patterns:
+          - "metrics*"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
