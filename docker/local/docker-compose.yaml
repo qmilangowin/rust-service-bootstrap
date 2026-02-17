@@ -1,4 +1,4 @@
-name: work-bootstrap-local
+name: rust-service-bootstrap-local
 
 services:
   # Add external dependencies here (databases, message brokers, etc.)

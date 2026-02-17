@@ -1,4 +1,4 @@
-service_name: my-bootstrapped-app
+service_name: rust-service-bootstrap
 
 health:
   bind_host: "0.0.0.0"

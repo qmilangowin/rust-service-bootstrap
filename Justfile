@@ -94,7 +94,7 @@ metrics:
 
 # Build Docker image
 docker-build tag="latest":
-    docker build -t work-bootstrap:{{tag}} -f docker/Dockerfile .
+    docker build -t rust-service-bootstrap:{{tag}} -f docker/Dockerfile .
 
 # Start local development stack
 stack-up:

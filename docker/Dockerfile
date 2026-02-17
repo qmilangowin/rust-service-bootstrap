@@ -31,6 +31,6 @@ USER app
 WORKDIR /app
 
 COPY ./docker/entrypoint.sh .
-COPY --from=builder /app/target/release/my-bootstrapped-app ./my-bootstrapped-app
+COPY --from=builder /app/target/release/rust-service-bootstrap ./rust-service-bootstrap
 
 ENTRYPOINT ["/app/entrypoint.sh"]

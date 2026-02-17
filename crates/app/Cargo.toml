@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "my-bootstrapped-app"
+name = "rust-service-bootstrap"
 path = "src/main.rs"
 
 [dependencies]

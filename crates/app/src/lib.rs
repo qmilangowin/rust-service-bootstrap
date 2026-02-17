@@ -99,7 +99,10 @@ pub fn init_tracing(log_json: bool, log_level: &str, otel_config: &TracingConfig
             .with_batch_exporter(otlp_exporter)
             .build();
 
-        Some(tracing_opentelemetry::layer().with_tracer(tracer_provider.tracer("work-bootstrap")))
+        Some(
+            tracing_opentelemetry::layer()
+                .with_tracer(tracer_provider.tracer("rust-service-bootstrap")),
+        )
     } else {
         None
     };
