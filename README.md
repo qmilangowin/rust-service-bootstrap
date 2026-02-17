@@ -111,6 +111,67 @@ just stack-logs
 just stack-reset
 ```
 
+## Cloud Run Deployment
+
+### Configuration Options
+
+| Approach | Best for | Code changes? |
+|----------|----------|---------------|
+| YAML baked into image | Non-sensitive config (ports, log level, feature flags) | No |
+| Secret Manager → mounted file | Sensitive config (DB creds, API keys) | No |
+| Secret Manager → env vars | Individual secrets | Requires env var support in config |
+
+### Option 1: Baked config per environment
+
+Add per-environment configs to the Docker image:
+
+```dockerfile
+COPY config/dev.yaml /app/config/dev.yaml
+COPY config/prod.yaml /app/config/prod.yaml
+```
+
+Deploy with the appropriate config path:
+
+```bash
+gcloud run deploy rust-service-bootstrap \
+  --image gcr.io/YOUR_PROJECT/rust-service-bootstrap \
+  --set-env-vars="CONFIG_PATH=/app/config/prod.yaml"
+```
+
+### Option 2: Secret Manager (recommended for secrets)
+
+Store the config YAML in Secret Manager and mount it as a file — no code changes needed:
+
+```bash
+# 1. Create the secret
+gcloud secrets create my-service-config \
+  --data-file=config/prod.yaml
+
+# 2. Grant access to the Cloud Run service account
+gcloud secrets add-iam-policy-binding my-service-config \
+  --member="serviceAccount:YOUR_PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+
+# 3. Deploy with the secret mounted as a file
+gcloud run deploy rust-service-bootstrap \
+  --image gcr.io/YOUR_PROJECT/rust-service-bootstrap \
+  --set-secrets="/app/config.yaml=my-service-config:latest" \
+  --set-env-vars="CONFIG_PATH=/app/config.yaml"
+```
+
+To update config without rebuilding:
+
+```bash
+gcloud secrets versions add my-service-config \
+  --data-file=config/prod-updated.yaml
+```
+
+Then redeploy to pick up the new version.
+
+### Recommended split
+
+Use **baked config** for non-sensitive values (ports, feature flags, service name) and **Secret Manager** for anything sensitive (credentials, tokens, API keys).
+
 ## Toolchain
 
 | Tool | Version |
