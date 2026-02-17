@@ -115,7 +115,7 @@ just stack-reset
 
 | Tool | Version |
 |------|---------|
-| Rust | 1.85 (pinned via `rust-toolchain.toml`) |
+| Rust | 1.93 (pinned via `rust-toolchain.toml`) |
 | Edition | 2024 |
 | Runtime | tokio (multi-thread, `tokio_unstable` enabled) |
 
