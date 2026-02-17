@@ -1,22 +1,16 @@
 use derive_more::{Debug, Display};
-use std::future::Future;
-use std::sync::Arc;
 use tokio::sync::watch;
 use tokio_stream::Stream;
 use tokio_stream::wrappers::WatchStream;
-use tokio_util::sync::CancellationToken;
 
 mod manager;
 pub use manager::{App, AppManager, BoxError, StringError};
 
+// Re-export SubsystemHandle so consumers don't need to depend on
+// tokio-graceful-shutdown directly.
+pub use tokio_graceful_shutdown::SubsystemHandle;
+
 pub mod health;
-
-pub type TaskResult<E> = Result<(), E>;
-
-pub enum ShutdownType {
-    Manual,
-    Managed,
-}
 
 pub trait StatusManager {
     fn read(&self) -> ServiceStatus;
@@ -26,27 +20,6 @@ pub trait StatusManager {
 pub trait ServiceStatusContext {
     fn get_service_status(&self) -> ServiceStatus {
         ServiceStatus::Ready
-    }
-}
-
-pub trait Task<E>: Send
-where
-    E: std::error::Error + Send,
-{
-    fn run(self: Box<Self>) -> impl Future<Output = TaskResult<E>> + Send;
-    fn name(&self) -> String;
-    fn shutdown_type(&self) -> ShutdownType;
-}
-
-pub trait Service: Send + Sync {
-    type Output;
-    fn start(&self, cancel: CancellationToken) -> impl Future<Output = Self::Output> + Send;
-}
-
-impl<T: Service> Service for Arc<T> {
-    type Output = T::Output;
-    async fn start(&self, cancel: CancellationToken) -> Self::Output {
-        T::start(self, cancel).await
     }
 }
 

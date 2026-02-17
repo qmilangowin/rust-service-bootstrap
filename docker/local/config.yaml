@@ -11,3 +11,13 @@ metrics:
 tracing:
   enabled: false
   otlp_endpoint: "http://localhost:4317"
+
+# Uncomment to enable database connection:
+# database:
+#   host: "localhost"
+#   port: 5432
+#   name: "app_db"
+#   user: "postgres"
+#   password: "postgres"
+#   max_connections: 10
+#   require_tls: false

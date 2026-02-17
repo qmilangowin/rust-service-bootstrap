@@ -1,6 +1,6 @@
 use crate::{RunningStatus, ServiceStatus, StatusManager};
 use actix_web::{HttpResponse, web};
-use tokio_util::sync::CancellationToken;
+use tokio_graceful_shutdown::SubsystemHandle;
 
 /// Configuration for the health endpoint.
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -18,52 +18,39 @@ impl Default for HealthConfig {
     }
 }
 
-/// Health service that exposes an HTTP `/health` endpoint.
+/// Start the health HTTP subsystem.
 ///
 /// Returns 200 OK when the application is in `Ready` state,
 /// 503 Service Unavailable otherwise.
-#[derive(Clone)]
-pub struct HealthService {
+pub async fn health_subsystem(
+    subsys: &mut SubsystemHandle,
     config: HealthConfig,
     running_status: RunningStatus,
-}
+) -> Result<(), crate::manager::BoxError> {
+    let bind = format!("{}:{}", config.bind_host, config.bind_port);
 
-impl HealthService {
-    pub fn new(config: HealthConfig, running_status: RunningStatus) -> Self {
-        Self {
-            config,
-            running_status,
-        }
-    }
-}
+    let server = actix_web::HttpServer::new(move || {
+        actix_web::App::new()
+            .app_data(web::Data::new(running_status.clone()))
+            .route("/health", web::get().to(health_handler))
+    })
+    .bind(&bind)
+    .map_err(crate::manager::BoxError::new)?;
 
-impl crate::Service for HealthService {
-    type Output = Result<(), crate::manager::BoxError>;
+    tracing::info!(addr = %bind, "health endpoint listening");
 
-    async fn start(&self, cancel: CancellationToken) -> Self::Output {
-        let running_status = self.running_status.clone();
-        let bind = format!("{}:{}", self.config.bind_host, self.config.bind_port);
+    let server = server.run();
+    let server_handle = server.handle();
 
-        let server = actix_web::HttpServer::new(move || {
-            actix_web::App::new()
-                .app_data(web::Data::new(running_status.clone()))
-                .route("/health", web::get().to(health_handler))
-        })
-        .bind(&bind)
-        .map_err(crate::manager::BoxError::new)?;
-
-        tracing::info!(addr = %bind, "health endpoint listening");
-
-        let server = server.run();
-        let server_handle = server.handle();
-
-        tokio::spawn(async move {
-            cancel.cancelled().await;
+    tokio::spawn({
+        let shutdown = subsys.create_cancellation_token();
+        async move {
+            shutdown.cancelled().await;
             server_handle.stop(true).await;
-        });
+        }
+    });
 
-        server.await.map_err(crate::manager::BoxError::new)
-    }
+    server.await.map_err(crate::manager::BoxError::new)
 }
 
 async fn health_handler(status: web::Data<RunningStatus>) -> HttpResponse {

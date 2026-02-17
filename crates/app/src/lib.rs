@@ -1,56 +1,21 @@
+pub mod config;
 pub mod metrics;
 
-use app_core::health::{HealthConfig, HealthService};
+use app_core::health::health_subsystem;
 use app_core::{App, AppManager};
-use metrics::{MetricsConfig, MetricsService, SystemMetricsCollector, TokioMetricsCollector};
-use serde::Deserialize;
+use metrics::{metrics_subsystem, system_metrics_subsystem, tokio_metrics_subsystem};
 
-/// Top-level application configuration.
+pub use config::{AppConfig, TracingConfig, load_config};
+
+/// Bootstrap the application with all infrastructure subsystems pre-wired.
 ///
-/// In production this would be loaded from a YAML/TOML config file.
-/// For the bootstrap, we construct it from CLI args with sensible defaults.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AppConfig {
-    pub service_name: String,
-
-    /// Health endpoint settings
-    #[serde(default)]
-    pub health: HealthConfig,
-
-    /// Metrics endpoint settings
-    #[serde(default)]
-    pub metrics: MetricsConfig,
-
-    /// Tracing / OpenTelemetry settings
-    #[serde(default)]
-    pub tracing: TracingConfig,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct TracingConfig {
-    /// Whether OpenTelemetry export is enabled
-    #[serde(default)]
-    pub enabled: bool,
-
-    /// OTLP endpoint (e.g. "http://localhost:4317")
-    #[serde(default = "default_otlp_endpoint")]
-    pub otlp_endpoint: String,
-}
-
-fn default_otlp_endpoint() -> String {
-    "http://localhost:4317".to_string()
-}
-
-/// Bootstrap the application with all infrastructure services pre-wired.
-///
-/// Returns an `App` that the caller can extend with domain-specific tasks/services
+/// Returns an `App` that the caller can extend with domain-specific subsystems
 /// before calling `app.run()`.
 ///
 /// # Bootstrap sequence
 /// 1. Init Prometheus metrics recorder
 /// 2. Register system metric descriptions
-/// 3. Create `App` with health, metrics HTTP, and system metrics collector
+/// 3. Create `App` with health, metrics HTTP, and collector subsystems
 pub fn bootstrap(config: &AppConfig) -> App {
     // 1. Init Prometheus
     let prom_handle = metrics::init_prometheus();
@@ -61,20 +26,24 @@ pub fn bootstrap(config: &AppConfig) -> App {
     let app = App::new();
     let running_status = app.running_status();
 
-    // 3. Wire infrastructure services
-    let health_service = HealthService::new(config.health.clone(), running_status);
+    // 3. Wire infrastructure subsystems
+    let health_config = config.health.clone();
+    let metrics_config = config.metrics.clone();
+    let system_poll = config.metrics.system_poll_interval();
+    let tokio_poll = config.metrics.system_poll_interval();
 
-    let metrics_service = MetricsService::new(config.metrics.clone(), prom_handle);
-
-    let system_metrics_collector =
-        SystemMetricsCollector::new(config.metrics.system_poll_interval());
-
-    let tokio_metrics_collector = TokioMetricsCollector::new(config.metrics.system_poll_interval());
-
-    app.add_service("health".to_string(), health_service)
-        .add_service("metrics".to_string(), metrics_service)
-        .add_task(system_metrics_collector)
-        .add_task(tokio_metrics_collector)
+    app.add_subsystem("health", move |subsys| {
+        Box::pin(health_subsystem(subsys, health_config, running_status))
+    })
+    .add_subsystem("metrics", move |subsys| {
+        Box::pin(metrics_subsystem(subsys, metrics_config, prom_handle))
+    })
+    .add_subsystem("system_metrics_collector", move |subsys| {
+        Box::pin(system_metrics_subsystem(subsys, system_poll))
+    })
+    .add_subsystem("tokio_metrics_collector", move |subsys| {
+        Box::pin(tokio_metrics_subsystem(subsys, tokio_poll))
+    })
 }
 
 /// Initialize the tracing subscriber.
