@@ -43,7 +43,11 @@ crates/
 ## Quick Start
 
 ```bash
-# Install pre-commit hooks
+# Install pre-commit (once, if not already installed)
+brew install pre-commit   # macOS
+# pip install pre-commit  # alternative via pip
+
+# Install pre-commit hooks into this repo
 just pre-commit-install
 
 # Build
