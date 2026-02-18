@@ -10,10 +10,10 @@ rust-version = "1.85"
 [workspace.dependencies]
 # Internal crates
 app-core = { path = "crates/app-core" }
-example-config = { path = "crates/example-config" }
-example-core = { path = "crates/example-core" }
-example-service = { path = "crates/example-service" }
-example-store = { path = "crates/example-store" }
+service-config = { path = "crates/service-config" }
+service-core = { path = "crates/service-core" }
+service-service = { path = "crates/service-service" }
+service-store = { path = "crates/service-store" }
 
 # crates.io
 actix-web = "4"
@@ -32,6 +32,8 @@ tokio = { version = "1.49.0", features = ["full"] }
 tokio-metrics = { version = "0.4", features = ["rt"] }
 tokio-stream = { version = "0.1.18", features = ["sync"] }
 tokio-graceful-shutdown = "0.19.2"
+tokio-retry = "0.3"
+humantime-serde = "1"
 mockall = "0.13"
 tokio-util = "0.7.18"
 tracing = "0.1"

@@ -21,6 +21,7 @@ pub fn bootstrap(config: &AppConfig) -> App {
     let prom_handle = metrics::init_prometheus();
     metrics::describe_system_metrics();
     metrics::describe_tokio_metrics();
+    metrics::describe_retry_metrics();
 
     // 2. Build app
     let app = App::new();

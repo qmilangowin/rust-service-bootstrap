@@ -6,6 +6,8 @@ use tokio_stream::wrappers::WatchStream;
 mod manager;
 pub use manager::{App, AppManager, BoxError, StringError};
 
+pub mod retry;
+
 // Re-export SubsystemHandle so consumers don't need to depend on
 // tokio-graceful-shutdown directly.
 pub use tokio_graceful_shutdown::SubsystemHandle;
