@@ -17,9 +17,9 @@ clap = { version = "4.5.59", features = ["derive", "env"] }
 derive_more = { version = "2.1.1", features = ["debug", "display"] }
 metrics = "0.24"
 metrics-exporter-prometheus = "0.18"
-opentelemetry = "0.28"
-opentelemetry_sdk = { version = "0.28", features = ["rt-tokio"] }
-opentelemetry-otlp = { version = "0.28", features = ["grpc-tonic"] }
+opentelemetry = "0.31"
+opentelemetry_sdk = { version = "0.31", features = ["rt-tokio"] }
+opentelemetry-otlp = { version = "0.31", features = ["grpc-tonic"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.9"
 sysinfo = "0.38"
@@ -30,7 +30,7 @@ tokio-stream = { version = "0.1.18", features = ["sync"] }
 tokio-graceful-shutdown = "0.19.2"
 tokio-util = "0.7.18"
 tracing = "0.1"
-tracing-opentelemetry = "0.29"
+tracing-opentelemetry = "0.32"
 tracing-subscriber = { version = "0.3", features = [
     "env-filter",
     "json",
