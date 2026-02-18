@@ -11,6 +11,7 @@ serde = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-graceful-shutdown = { workspace = true }
+tokio-retry = { workspace = true }
 tokio-stream = { workspace = true }
 tracing = { workspace = true }
 
