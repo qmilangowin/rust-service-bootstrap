@@ -5,36 +5,23 @@ default:
 # --- Pre-commit ---
 
 # Install pre-commit hooks
-install-precommit:
+pre-commit-install:
     pre-commit install
     pre-commit install --hook-type pre-push
 
 # Run pre-commit on all files
-precommit:
+pre-commit-run:
     pre-commit run --all-files
-
-# Run pre-commit on staged files only
-precommit-staged:
-    pre-commit run
-
-# Update pre-commit hooks to latest versions
-precommit-update:
-    pre-commit autoupdate
-
-# Uninstall pre-commit hooks
-precommit-uninstall:
-    pre-commit uninstall
-    pre-commit uninstall --hook-type pre-push
 
 # --- Build ---
 
 # Build the project
 build:
-    cargo build
+    cargo build --workspace
 
 # Build in release mode
 build-release:
-    cargo build --release
+    cargo build --workspace --release
 
 # Check all targets
 check-all:
@@ -52,7 +39,7 @@ fmt:
 
 # Check formatting without making changes
 fmt-check:
-    cargo fmt --check
+    cargo ci-fmt
 
 # Run clippy linter
 clippy:
@@ -60,11 +47,15 @@ clippy:
 
 # Run tests
 test:
-    cargo test --all
+    cargo test --workspace
 
 # Run tests with output
 test-verbose:
-    cargo test --all -- --nocapture
+    cargo test --workspace -- --nocapture
+
+# Run security audit
+audit:
+    cargo audit
 
 # Run what CI runs: format check, clippy, test
 ci: fmt-check clippy test
@@ -74,11 +65,7 @@ ci: fmt-check clippy test
 
 # Run the application (uses local config by default)
 run *ARGS:
-    cargo run -- --config docker/local/config.yaml {{ARGS}}
-
-# Run with local config
-run-local:
-    cargo run -- --config docker/local/config.yaml --log-level info
+    cargo run --bin app -- --config docker/local/config.yaml {{ARGS}}
 
 # --- Observability ---
 
@@ -88,13 +75,13 @@ health:
 
 # Fetch Prometheus metrics
 metrics:
-    curl -s http://127.0.0.1:9090/metrics
+    curl -s http://127.0.0.1:9090/metrics | head -40
 
 # --- Docker ---
 
 # Build Docker image
-docker-build tag="latest":
-    docker build -t rust-service-bootstrap:{{tag}} -f docker/Dockerfile .
+docker-build name="my-service" tag="latest":
+    docker build -t {{name}}:{{tag}} -f docker/Dockerfile .
 
 # Start local development stack
 stack-up:
@@ -111,3 +98,13 @@ stack-logs:
 # Stop stack and remove all volumes (full reset)
 stack-reset:
     docker compose -f docker/local/docker-compose.yaml down -v
+
+# --- Dependencies ---
+
+# Update all dependencies
+update:
+    cargo update
+
+# Check for outdated dependencies
+outdated:
+    cargo outdated

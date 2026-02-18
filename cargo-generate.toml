@@ -1,0 +1,22 @@
+[template]
+cargo_generate_version = ">=0.18.0"
+
+[placeholders.project_name]
+type = "string"
+prompt = "Project name (kebab-case, used for repo and binary)?"
+regex = "^[a-z][a-z0-9-]*$"
+
+[placeholders.service_name]
+type = "string"
+prompt = "Service short name (used for crate naming, e.g. 'reporter')?"
+regex = "^[a-z][a-z0-9-]*$"
+
+[placeholders.project_description]
+type = "string"
+prompt = "Project description?"
+default = "A Rust microservice"
+
+[placeholders.author_name]
+type = "string"
+prompt = "Author name?"
+default = "{{authors}}"

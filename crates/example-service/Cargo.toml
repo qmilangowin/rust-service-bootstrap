@@ -1,0 +1,13 @@
+[package]
+name = "example-service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+example-core = { path = "../example-core" }
+example-store = { path = "../example-store" }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
