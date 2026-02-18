@@ -6,6 +6,7 @@ use tokio_stream::wrappers::WatchStream;
 mod manager;
 pub use manager::{App, AppManager, BoxError, StringError};
 
+pub mod metrics;
 pub mod retry;
 
 // Re-export SubsystemHandle so consumers don't need to depend on

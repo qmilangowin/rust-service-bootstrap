@@ -7,7 +7,10 @@ rust-version.workspace = true
 [dependencies]
 example-core = { path = "../example-core" }
 example-store = { path = "../example-store" }
+metrics = { workspace = true }
 thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
 
 [lints]
 workspace = true
