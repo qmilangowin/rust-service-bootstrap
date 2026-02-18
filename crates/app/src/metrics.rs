@@ -1,3 +1,4 @@
+use app_core::metrics::{MetricsConfig, MetricsHandler};
 use metrics::{describe_gauge, gauge};
 use metrics_exporter_prometheus::{PrometheusBuilder, PrometheusHandle};
 use std::sync::Arc;
@@ -5,33 +6,16 @@ use std::time::Duration;
 use sysinfo::System;
 use tokio_graceful_shutdown::SubsystemHandle;
 
-/// Configuration for the metrics endpoint.
-#[derive(Clone, Debug, serde::Deserialize)]
-pub struct MetricsConfig {
-    pub bind_host: String,
-    pub bind_port: u16,
-    /// System metrics polling interval in seconds
-    #[serde(default = "default_system_poll_secs")]
-    pub system_poll_interval_secs: u64,
-}
+/// Prometheus-backed implementation of [`MetricsHandler`].
+///
+/// Wraps a [`PrometheusHandle`] and renders metrics in Prometheus exposition
+/// format. This is the default implementation shipped with `app`.
+/// To use a different backend, implement [`MetricsHandler`] directly.
+pub struct PrometheusMetricsHandler(pub PrometheusHandle);
 
-fn default_system_poll_secs() -> u64 {
-    5
-}
-
-impl MetricsConfig {
-    pub fn system_poll_interval(&self) -> Duration {
-        Duration::from_secs(self.system_poll_interval_secs)
-    }
-}
-
-impl Default for MetricsConfig {
-    fn default() -> Self {
-        Self {
-            bind_host: "0.0.0.0".to_string(),
-            bind_port: 9090,
-            system_poll_interval_secs: 5,
-        }
+impl MetricsHandler for PrometheusMetricsHandler {
+    fn render(&self) -> String {
+        self.0.render()
     }
 }
 
@@ -120,12 +104,17 @@ pub fn describe_retry_metrics() {
 }
 
 /// Metrics HTTP subsystem that serves `/metrics` in Prometheus exposition format.
+///
+/// Accepts any [`MetricsHandler`] implementation, making the HTTP backend
+/// independent of the metrics exporter. The default usage passes a
+/// [`PrometheusMetricsHandler`], but any type implementing [`MetricsHandler`]
+/// can be substituted.
 pub async fn metrics_subsystem(
     subsys: &mut SubsystemHandle,
     config: MetricsConfig,
-    handle: PrometheusHandle,
+    handler: impl MetricsHandler,
 ) -> Result<(), app_core::BoxError> {
-    let handle = Arc::new(handle);
+    let handle = Arc::new(handler);
     let bind = format!("{}:{}", config.bind_host, config.bind_port);
 
     let server = actix_web::HttpServer::new(move || {

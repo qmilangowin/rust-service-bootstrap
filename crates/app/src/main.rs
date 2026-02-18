@@ -34,6 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::info!(service = %config.service_name, "application starting");
 
         // Bootstrap wires health, metrics, and collector subsystems.
+        // Register domain-specific metric descriptions before adding subsystems:
+        //   example_service::grpc_metrics::describe_grpc_metrics();
+        //
         // Domain-specific subsystems would be added here:
         //   let app = app.add_subsystem("my-grpc", |subsys| my_grpc(subsys));
         let app = app::bootstrap(&config);

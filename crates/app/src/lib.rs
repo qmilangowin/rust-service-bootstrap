@@ -5,7 +5,9 @@ use app_core::health::health_subsystem;
 use app_core::{App, AppManager};
 use metrics::{metrics_subsystem, system_metrics_subsystem, tokio_metrics_subsystem};
 
+pub use app_core::metrics::{MetricsConfig, MetricsHandler};
 pub use config::{AppConfig, TracingConfig, load_config};
+pub use metrics::PrometheusMetricsHandler;
 
 /// Bootstrap the application with all infrastructure subsystems pre-wired.
 ///
@@ -18,7 +20,7 @@ pub use config::{AppConfig, TracingConfig, load_config};
 /// 3. Create `App` with health, metrics HTTP, and collector subsystems
 pub fn bootstrap(config: &AppConfig) -> App {
     // 1. Init Prometheus
-    let prom_handle = metrics::init_prometheus();
+    let prom_handle = metrics::PrometheusMetricsHandler(metrics::init_prometheus());
     metrics::describe_system_metrics();
     metrics::describe_tokio_metrics();
     metrics::describe_retry_metrics();

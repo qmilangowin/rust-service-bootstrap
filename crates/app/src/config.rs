@@ -2,7 +2,7 @@ use app_core::health::HealthConfig;
 use serde::Deserialize;
 use std::path::Path;
 
-use crate::metrics::MetricsConfig;
+use app_core::metrics::MetricsConfig;
 
 /// Top-level application configuration.
 ///
