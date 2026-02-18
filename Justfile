@@ -65,7 +65,7 @@ ci: fmt-check clippy test
 
 # Run the application (uses local config by default)
 run *ARGS:
-    cargo run --bin app -- --config docker/local/config.yaml {{ARGS}}
+    cargo run --bin rust-service-bootstrap -- --config docker/local/config.yaml {{ARGS}}
 
 # --- Observability ---
 
