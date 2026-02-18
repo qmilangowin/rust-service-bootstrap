@@ -16,7 +16,7 @@ actix-web = "4"
 clap = { version = "4.5.59", features = ["derive", "env"] }
 derive_more = { version = "2.1.1", features = ["debug", "display"] }
 metrics = "0.24"
-metrics-exporter-prometheus = "0.16"
+metrics-exporter-prometheus = "0.18"
 opentelemetry = "0.28"
 opentelemetry_sdk = { version = "0.28", features = ["rt-tokio"] }
 opentelemetry-otlp = { version = "0.28", features = ["grpc-tonic"] }
