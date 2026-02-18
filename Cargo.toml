@@ -13,7 +13,7 @@ app-core = { path = "crates/app-core" }
 
 # crates.io
 actix-web = "4"
-clap = { version = "4.5.54", features = ["derive", "env"] }
+clap = { version = "4.5.59", features = ["derive", "env"] }
 derive_more = { version = "2.1.1", features = ["debug", "display"] }
 metrics = "0.24"
 metrics-exporter-prometheus = "0.16"
