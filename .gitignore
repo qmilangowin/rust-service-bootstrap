@@ -3,3 +3,4 @@
 .DS_Store
 *.log
 docker/local/data/
+.claude/*
