@@ -33,6 +33,7 @@ tokio-metrics = { version = "0.4", features = ["rt"] }
 tokio-stream = { version = "0.1.18", features = ["sync"] }
 tokio-graceful-shutdown = "0.19.2"
 tokio-retry = "0.3"
+humantime-serde = "1"
 mockall = "0.13"
 tokio-util = "0.7.18"
 tracing = "0.1"

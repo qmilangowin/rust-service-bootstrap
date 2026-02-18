@@ -102,6 +102,23 @@ pub fn describe_tokio_metrics() {
     );
 }
 
+/// Register retry metric descriptions.
+pub fn describe_retry_metrics() {
+    use metrics::describe_counter;
+    describe_counter!(
+        "retry.attempt",
+        "Number of retry attempts made (excludes first try), labelled by operation"
+    );
+    describe_counter!(
+        "retry.exhausted",
+        "Number of times all retry attempts were exhausted without success, labelled by operation"
+    );
+    describe_counter!(
+        "retry.aborted",
+        "Number of times a retry was aborted due to a non-retryable error, labelled by operation"
+    );
+}
+
 /// Metrics HTTP subsystem that serves `/metrics` in Prometheus exposition format.
 pub async fn metrics_subsystem(
     subsys: &mut SubsystemHandle,
