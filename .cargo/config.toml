@@ -17,3 +17,12 @@ global-credential-providers = ["cargo:token"]
 [build]
 rustflags = ["--cfg", "tokio_unstable"]
 rustdocflags = ["--cfg", "tokio_unstable"]
+
+# Production target — tune CPU features for your deployment target
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+    "--cfg",
+    "tokio_unstable",
+    "-Ctarget-cpu=skylake",
+    "-Ctarget-feature=+aes,+avx2,+ssse3,+sse4.1,+sse4.2",
+]

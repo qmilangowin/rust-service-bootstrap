@@ -6,16 +6,24 @@ Production-grade Rust microservice skeleton with lifecycle management, observabi
 
 ```
 crates/
-├── app/            # Binary crate — CLI, config, bootstrap wiring
+├── app/                # Binary crate — CLI, config, bootstrap wiring
 │   └── src/
-│       ├── main.rs       # Thin entrypoint: parse CLI → bootstrap → run
-│       ├── lib.rs        # Bootstrap: health + metrics + tracing wiring
-│       └── metrics.rs    # Prometheus metrics, system & tokio collectors
-└── app-core/       # Library crate — lifecycle framework
-    └── src/
-        ├── lib.rs        # AppManager trait, RunningStatus, SubsystemHandle re-export
-        ├── manager.rs    # App orchestrator (tokio-graceful-shutdown backend)
-        └── health.rs     # Health HTTP endpoint (actix-web)
+│       ├── main.rs         # Thin entrypoint: parse CLI → bootstrap → run
+│       ├── lib.rs          # Bootstrap: health + metrics + tracing wiring
+│       └── metrics.rs      # Prometheus metrics, system & tokio collectors
+├── app-core/           # Library crate — lifecycle framework
+│   └── src/
+│       ├── lib.rs          # AppManager trait, RunningStatus, SubsystemHandle re-export
+│       ├── manager.rs      # App orchestrator (tokio-graceful-shutdown backend)
+│       └── health.rs       # Health HTTP endpoint (actix-web)
+│
+│   The crates below are example domain crates. Rename them to match your
+│   service (e.g. replace "example" with "reporter", "ingestor", etc.).
+│
+├── example-config/     # Domain config structs (AppConfig, HealthConfig, …)
+├── example-core/       # Domain error types and shared primitives
+├── example-store/      # Storage trait + mockall feature-gate pattern
+└── example-service/    # Domain logic wired to the store via trait abstraction
 ```
 
 ## Features
@@ -35,14 +43,18 @@ crates/
 ## Quick Start
 
 ```bash
-# Install pre-commit hooks
-just install-precommit
+# Install pre-commit (once, if not already installed)
+brew install pre-commit   # macOS
+# pip install pre-commit  # alternative via pip
+
+# Install pre-commit hooks into this repo
+just pre-commit-install
 
 # Build
 just build
 
 # Run locally
-just run-local
+just run
 
 # Check health & metrics
 just health
@@ -176,7 +188,7 @@ Use **baked config** for non-sensitive values (ports, feature flags, service nam
 
 | Tool | Version |
 |------|---------|
-| Rust | 1.93 (pinned via `rust-toolchain.toml`) |
+| Rust | 1.85 (pinned via `rust-toolchain.toml`) |
 | Edition | 2024 |
 | Runtime | tokio (multi-thread, `tokio_unstable` enabled) |
 

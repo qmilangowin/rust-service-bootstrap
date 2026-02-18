@@ -10,6 +10,10 @@ rust-version = "1.85"
 [workspace.dependencies]
 # Internal crates
 app-core = { path = "crates/app-core" }
+example-config = { path = "crates/example-config" }
+example-core = { path = "crates/example-core" }
+example-service = { path = "crates/example-service" }
+example-store = { path = "crates/example-store" }
 
 # crates.io
 actix-web = "4"
@@ -28,6 +32,7 @@ tokio = { version = "1.49.0", features = ["full"] }
 tokio-metrics = { version = "0.4", features = ["rt"] }
 tokio-stream = { version = "0.1.18", features = ["sync"] }
 tokio-graceful-shutdown = "0.19.2"
+mockall = "0.13"
 tokio-util = "0.7.18"
 tracing = "0.1"
 tracing-opentelemetry = "0.32"
@@ -52,3 +57,9 @@ uninlined_format_args = "warn"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

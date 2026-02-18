@@ -12,6 +12,7 @@ repos:
       - id: no-commit-to-branch
         args: ["--branch", "main", "--branch", "master"]
       - id: check-added-large-files
+        args: ["--maxkb=1000"]
       - id: check-json
       - id: check-yaml
       - id: check-toml
@@ -20,17 +21,24 @@ repos:
     hooks:
       - id: cargo-fmt
         name: cargo fmt
-        description: Format Rust files with cargo fmt
         entry: cargo fmt
         language: system
         types: [rust]
-        pass_filenames: false
+        args: ["--all", "--"]
+        fail_fast: true
+        stages: [pre-commit, pre-push]
 
       - id: cargo-clippy
         name: cargo clippy
-        description: Run clippy on Rust code
-        entry: cargo clippy
+        entry: cargo ci-clippy
         language: system
         types: [rust]
         pass_filenames: false
-        args: ["--all-targets", "--all-features", "--", "-D", "warnings"]
+        fail_fast: true
+        stages: [pre-push]
+
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v4.1.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
