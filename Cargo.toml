@@ -45,11 +45,11 @@ tracing-subscriber = { version = "0.3", features = [
 ] }
 
 [workspace.lints.clippy]
-unwrap_used = "warn"
-expect_used = "warn"
-panic = "warn"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
 todo = "warn"
-unimplemented = "warn"
+unimplemented = "deny"
 dbg_macro = "warn"
 needless_pass_by_value = "warn"
 redundant_closure_for_method_calls = "warn"
