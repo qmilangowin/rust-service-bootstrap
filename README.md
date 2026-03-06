@@ -2,6 +2,10 @@
 
 Production-grade Rust microservice skeleton with lifecycle management, observability, and Docker support.
 
+> **Living document.** This bootstrap evolves as better workflows and patterns are
+> discovered. If you spot something that could be improved — a better pattern, a
+> missing skill, a sharper rule — open an MR or leave a comment. Contributions welcome.
+
 ## Architecture
 
 ```
@@ -152,6 +156,45 @@ Three skills are available in `.claude/skills/rust/`:
 If you maintain a global `~/.claude/CLAUDE.md`, you can slim down the project
 `CLAUDE.md` to just the Project Context and Project-Specific Rules sections,
 replacing the working-style content with `@~/.claude/CLAUDE.md`.
+
+### Extending for a specific domain
+
+The rules in `CLAUDE.md` and `project.mdc` are intentionally generic. For
+domain-specific work, add a section to the **Project-Specific Rules** block that
+layers constraints on top of the generic ones.
+
+For example, a financial service might add:
+
+```markdown
+## Domain Rules — Finance
+
+# Nick Leeson bankrupted a 233-year-old bank because nobody asked obvious questions.
+# These rules exist so we have to ask them.
+
+**Canonical crates**: Use [`rust_decimal`](https://crates.io/crates/rust_decimal)
+for all monetary and decimal values — never `f32`/`f64`. Use
+[`chrono`](https://crates.io/crates/chrono) for dates and times with explicit
+timezone handling.
+
+**Units and precision**: Never assume units (basis points, dollars, cents, percent).
+Never assume decimal precision. Always confirm before implementing any numeric
+type or calculation.
+
+**No silent rounding**: Any rounding, truncation, or precision loss must be
+explicit and confirmed. Flag it as a decision point, not an implementation detail.
+
+**Audit trail**: Any function that mutates state or touches external systems
+(DB, API, queue) must be discussed before writing. Consider whether it needs
+logging or an audit record.
+
+**Assumptions**: The bar for silent assumptions is zero.
+If it touches money, positions, risk, or counterparties — ask.
+If it compiles but feels wrong — ask.
+If you're about to write a comment saying "this should be fine" — ask.
+```
+
+The same pattern applies to any domain — canonical crates, invariants, and
+constraints that are specific to your context.
 
 ## Toolchain
 

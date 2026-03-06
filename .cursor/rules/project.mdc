@@ -2,6 +2,10 @@
 description: Rust service bootstrap project rules
 alwaysApply: true
 ---
+<!--
+This file is intentionally committed to the repository.
+Anyone cloning this bootstrap gets Cursor AI context out of the box — no setup required.
+-->
 
 # Rust Service Bootstrap — Cursor Rules
 

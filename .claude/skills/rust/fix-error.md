@@ -15,7 +15,16 @@ If user provides error text, use that.
 
 Otherwise, run:
 ```bash
-cargo check --message-format=json 2>&1 | grep -A 20 "error\["
+cargo check --message-format=short 2>&1
+```
+
+`--message-format=short` gives clean `file:line:col: error[EXXXX]: message` lines
+without the JSON noise. Easier to parse and read than the default or JSON output.
+
+If you need the full compiler suggestion (e.g. to see the `help:` note), run without
+the flag:
+```bash
+cargo check 2>&1
 ```
 
 Parse the error to extract:
@@ -176,5 +185,5 @@ Can you provide:
 
 ---
 
-**Skill Version:** 1.0
+**Skill Version:** 1.1
 **Last Updated:** 2026-03-06

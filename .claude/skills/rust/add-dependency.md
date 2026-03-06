@@ -45,14 +45,50 @@ Ask user: "Do you need any specific features?"
 
 ### Step 4: Determine Location
 
-Check if workspace:
+Check if this is a Cargo workspace (root `Cargo.toml` contains `[workspace]`):
 ```bash
-cargo metadata --no-deps --format-version 1 | grep workspace_root
+grep -q '^\[workspace\]' Cargo.toml && echo "workspace" || echo "single crate"
 ```
 
-If workspace, ask which package to add to.
+**If single crate** → skip to Step 5 and use `cargo add` directly.
 
-### Step 5: Add Dependency
+**If workspace** → follow the workspace pattern (Step 4a).
+
+### Step 4a: Workspace Dependency Pattern
+
+Workspaces centralise versions in `[workspace.dependencies]`. **NEVER add a
+versioned dep directly to a crate's `Cargo.toml` in a workspace** — it bypasses
+version pinning and creates drift.
+
+**First, check if the crate is already in workspace deps:**
+```bash
+grep '<crate-name>' Cargo.toml
+```
+
+**If already in `[workspace.dependencies]`:**
+Only add the reference to the target crate's `Cargo.toml`:
+```toml
+# In crates/<target>/Cargo.toml
+[dependencies]
+<crate> = { workspace = true }
+```
+
+**If NOT yet in `[workspace.dependencies]`:**
+1. Add the versioned entry to the root `Cargo.toml` first:
+```toml
+# In root Cargo.toml [workspace.dependencies]
+<crate> = { version = "<version>", features = ["<feature>"] }
+```
+2. Then add the reference to the target crate:
+```toml
+# In crates/<target>/Cargo.toml
+[dependencies]
+<crate> = { workspace = true }
+```
+
+Ask which crate(s) need the dependency before editing.
+
+### Step 5: Add Dependency (single crate only)
 
 **For binary/library crate:**
 ```bash
@@ -73,7 +109,7 @@ cargo add --build <crate>@<version>
 
 Run `cargo check` to ensure it compiles.
 
-Show the added line from `Cargo.toml`.
+Show the added lines from `Cargo.toml`.
 
 ### Step 7: Suggest Usage
 
@@ -104,23 +140,34 @@ struct MyStruct {
 
 ## Examples
 
-**User:** "add serde"
+**User:** "add uuid with v4 feature" (workspace project)
 
 **Agent:**
-1. Looks up latest: `serde = "1.0.197"`
-2. Asks: "Need features? Common: derive, json"
-3. User: "derive"
-4. Runs: `cargo add serde@1.0.197 --features derive`
-5. Verifies with `cargo check`
-6. Shows usage example
+1. Looks up latest: `uuid = "1.8.0"`
+2. Asks: "Need features? Common: v4, v7, serde"
+3. User: "v4"
+4. Checks root `Cargo.toml` — `uuid` not in `[workspace.dependencies]`
+5. Adds to root `Cargo.toml`:
+   ```toml
+   uuid = { version = "1.8.0", features = ["v4"] }
+   ```
+6. Asks: "Which crate(s) need uuid?"
+7. User: "example-core"
+8. Adds to `crates/example-core/Cargo.toml`:
+   ```toml
+   uuid = { workspace = true }
+   ```
+9. Verifies with `cargo check`
 
-**User:** "add tokio with full features"
+**User:** "add serde to example-config" (serde already in workspace deps)
 
 **Agent:**
-1. Looks up latest: `tokio = "1.36.0"`
-2. Runs: `cargo add tokio@1.36.0 --features full`
-3. Verifies compilation
-4. Shows basic async example
+1. Checks root `Cargo.toml` — `serde` already in `[workspace.dependencies]`
+2. Adds only the reference to `crates/example-config/Cargo.toml`:
+   ```toml
+   serde = { workspace = true }
+   ```
+3. Verifies with `cargo check`
 
 ## Error Handling
 
@@ -157,5 +204,5 @@ Options:
 
 ---
 
-**Skill Version:** 1.0
+**Skill Version:** 1.1
 **Last Updated:** 2026-03-06
