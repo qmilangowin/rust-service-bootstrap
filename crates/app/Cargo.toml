@@ -19,6 +19,7 @@ opentelemetry_sdk = { workspace = true }
 opentelemetry-otlp = { workspace = true }
 serde = { workspace = true }
 serde_yaml = { workspace = true }
+thiserror = { workspace = true }
 sysinfo = { workspace = true }
 tokio = { workspace = true }
 tokio-graceful-shutdown = { workspace = true }

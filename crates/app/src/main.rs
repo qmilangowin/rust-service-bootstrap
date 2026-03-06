@@ -23,8 +23,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Load config from YAML file
     let config = app::load_config(&cli.config)?;
 
-    // Init tracing first — everything after this can use tracing macros
-    app::init_tracing(cli.log_json, &cli.log_level, &config.tracing);
+    // Init tracing first — everything after this can use tracing macros.
+    // Returns the OTel provider when enabled so bootstrap can flush it on shutdown.
+    let otel_provider = app::init_tracing(cli.log_json, &cli.log_level, &config.tracing)?;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -33,13 +34,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     runtime.block_on(async {
         tracing::info!(service = %config.service_name, "application starting");
 
-        // Bootstrap wires health, metrics, and collector subsystems.
+        // Bootstrap wires health, metrics, collector, and OTel-flush subsystems.
         // Register domain-specific metric descriptions before adding subsystems:
         //   example_service::grpc_metrics::describe_grpc_metrics();
         //
         // Domain-specific subsystems would be added here:
         //   let app = app.add_subsystem("my-grpc", |subsys| my_grpc(subsys));
-        let app = app::bootstrap(&config);
+        let app = app::bootstrap(&config, otel_provider);
 
         // Toplevel handles SIGINT/SIGTERM and graceful shutdown internally.
         app.run().await
