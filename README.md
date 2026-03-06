@@ -2,6 +2,10 @@
 
 Production-grade Rust microservice skeleton with lifecycle management, observability, and Docker support.
 
+> **Living document.** This bootstrap evolves as better workflows and patterns are
+> discovered. If you spot something that could be improved — a better pattern, a
+> missing skill, a sharper rule — open an MR or leave a comment. Contributions welcome.
+
 ## Architecture
 
 ```
@@ -123,66 +127,74 @@ just stack-logs
 just stack-reset
 ```
 
-## Cloud Run Deployment
+## AI Workflows
 
-### Configuration Options
+This bootstrap includes ready-to-use AI context for both Cursor and Claude Code.
+Everything is self-contained — no global config required.
 
-| Approach | Best for | Code changes? |
-|----------|----------|---------------|
-| YAML baked into image | Non-sensitive config (ports, log level, feature flags) | No |
-| Secret Manager → mounted file | Sensitive config (DB creds, API keys) | No |
-| Secret Manager → env vars | Individual secrets | Requires env var support in config |
+### Cursor
 
-### Option 1: Baked config per environment
+`.cursor/rules/project.mdc` is automatically loaded when you open the project.
+It includes working-style rules, code style conventions, and project context.
 
-Add per-environment configs to the Docker image:
+Update the **Project Context** and **Project-Specific Rules** sections to reflect
+your service after renaming the `example-*` crates.
 
-```dockerfile
-COPY config/dev.yaml /app/config/dev.yaml
-COPY config/prod.yaml /app/config/prod.yaml
+### Claude Code
+
+`CLAUDE.md` at the repo root is automatically loaded by Claude Code.
+Same content as the Cursor rule — working-style, QA, code style, and project context.
+
+Three skills are available in `.claude/skills/rust/`:
+
+| Skill | Trigger keywords | Purpose |
+|-------|-----------------|---------|
+| `cargo-check` | "check rust", "cargo check", "run clippy", "before commit" | Run check + clippy + tests + fmt |
+| `add-dependency` | "add crate", "add dependency", "cargo add" | Add crate with version lookup and features |
+| `fix-error` | "fix error", "rust error", "compiler error" | Analyze and fix Rust compiler errors |
+
+If you maintain a global `~/.claude/CLAUDE.md`, you can slim down the project
+`CLAUDE.md` to just the Project Context and Project-Specific Rules sections,
+replacing the working-style content with `@~/.claude/CLAUDE.md`.
+
+### Extending for a specific domain
+
+The rules in `CLAUDE.md` and `project.mdc` are intentionally generic. For
+domain-specific work, add a section to the **Project-Specific Rules** block that
+layers constraints on top of the generic ones.
+
+For example, a financial service might add:
+
+```markdown
+## Domain Rules — Finance
+
+# Nick Leeson bankrupted a 233-year-old bank because nobody asked obvious questions.
+# These rules exist so we have to ask them.
+
+**Canonical crates**: Use [`rust_decimal`](https://crates.io/crates/rust_decimal)
+for all monetary and decimal values — never `f32`/`f64`. Use
+[`chrono`](https://crates.io/crates/chrono) for dates and times with explicit
+timezone handling.
+
+**Units and precision**: Never assume units (basis points, dollars, cents, percent).
+Never assume decimal precision. Always confirm before implementing any numeric
+type or calculation.
+
+**No silent rounding**: Any rounding, truncation, or precision loss must be
+explicit and confirmed. Flag it as a decision point, not an implementation detail.
+
+**Audit trail**: Any function that mutates state or touches external systems
+(DB, API, queue) must be discussed before writing. Consider whether it needs
+logging or an audit record.
+
+**Assumptions**: The bar for silent assumptions is zero.
+If it touches money, positions, risk, or counterparties — ask.
+If it compiles but feels wrong — ask.
+If you're about to write a comment saying "this should be fine" — ask.
 ```
 
-Deploy with the appropriate config path:
-
-```bash
-gcloud run deploy rust-service-bootstrap \
-  --image gcr.io/YOUR_PROJECT/rust-service-bootstrap \
-  --set-env-vars="CONFIG_PATH=/app/config/prod.yaml"
-```
-
-### Option 2: Secret Manager (recommended for secrets)
-
-Store the config YAML in Secret Manager and mount it as a file — no code changes needed:
-
-```bash
-# 1. Create the secret
-gcloud secrets create my-service-config \
-  --data-file=config/prod.yaml
-
-# 2. Grant access to the Cloud Run service account
-gcloud secrets add-iam-policy-binding my-service-config \
-  --member="serviceAccount:YOUR_PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
-  --role="roles/secretmanager.secretAccessor"
-
-# 3. Deploy with the secret mounted as a file
-gcloud run deploy rust-service-bootstrap \
-  --image gcr.io/YOUR_PROJECT/rust-service-bootstrap \
-  --set-secrets="/app/config.yaml=my-service-config:latest" \
-  --set-env-vars="CONFIG_PATH=/app/config.yaml"
-```
-
-To update config without rebuilding:
-
-```bash
-gcloud secrets versions add my-service-config \
-  --data-file=config/prod-updated.yaml
-```
-
-Then redeploy to pick up the new version.
-
-### Recommended split
-
-Use **baked config** for non-sensitive values (ports, feature flags, service name) and **Secret Manager** for anything sensitive (credentials, tokens, API keys).
+The same pattern applies to any domain — canonical crates, invariants, and
+constraints that are specific to your context.
 
 ## Toolchain
 

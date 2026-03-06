@@ -102,16 +102,39 @@ fn default_max_connections() -> u32 {
     10
 }
 
+/// Errors that can occur when loading configuration.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("failed to read config file '{path}': {source}")]
+    Io {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("failed to parse config file '{path}': {source}")]
+    Parse {
+        path: String,
+        #[source]
+        source: serde_yaml::Error,
+    },
+}
+
 /// Load application config from a YAML file.
 ///
 /// # Errors
 ///
-/// Returns an error if the file cannot be read or parsed.
-pub fn load_config(path: &Path) -> Result<AppConfig, Box<dyn std::error::Error>> {
-    let contents = std::fs::read_to_string(path)
-        .map_err(|e| format!("failed to read config file '{}': {e}", path.display()))?;
-    let config: AppConfig = serde_yaml::from_str(&contents)
-        .map_err(|e| format!("failed to parse config file '{}': {e}", path.display()))?;
+/// Returns [`ConfigError::Io`] if the file cannot be read, or
+/// [`ConfigError::Parse`] if the YAML is invalid or doesn't match the schema.
+pub fn load_config(path: &Path) -> Result<AppConfig, ConfigError> {
+    let contents = std::fs::read_to_string(path).map_err(|source| ConfigError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    let config: AppConfig =
+        serde_yaml::from_str(&contents).map_err(|source| ConfigError::Parse {
+            path: path.display().to_string(),
+            source,
+        })?;
     Ok(config)
 }
 

@@ -30,9 +30,12 @@ pub struct MetricsConfig {
     pub bind_host: String,
     #[serde(default = "MetricsConfig::default_port")]
     pub bind_port: u16,
-    /// System metrics polling interval in seconds.
+    /// How often to collect system metrics (CPU, memory). Defaults to 5s.
     #[serde(default = "MetricsConfig::default_poll_secs")]
     pub system_poll_interval_secs: u64,
+    /// How often to collect Tokio runtime metrics. Defaults to 5s.
+    #[serde(default = "MetricsConfig::default_poll_secs")]
+    pub tokio_poll_interval_secs: u64,
 }
 
 impl MetricsConfig {
@@ -51,6 +54,10 @@ impl MetricsConfig {
     pub fn system_poll_interval(&self) -> Duration {
         Duration::from_secs(self.system_poll_interval_secs)
     }
+
+    pub fn tokio_poll_interval(&self) -> Duration {
+        Duration::from_secs(self.tokio_poll_interval_secs)
+    }
 }
 
 impl Default for MetricsConfig {
@@ -59,6 +66,7 @@ impl Default for MetricsConfig {
             bind_host: Self::default_host(),
             bind_port: Self::default_port(),
             system_poll_interval_secs: Self::default_poll_secs(),
+            tokio_poll_interval_secs: Self::default_poll_secs(),
         }
     }
 }

@@ -298,6 +298,7 @@ dependencies = [
  "serde",
  "serde_yaml",
  "sysinfo",
+ "thiserror",
  "tokio",
  "tokio-graceful-shutdown",
  "tokio-metrics",
