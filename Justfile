@@ -23,6 +23,10 @@ build:
 build-release:
     cargo build --workspace --release
 
+# Check the project compiles without building
+check:
+    cargo check --workspace
+
 # Check all targets
 check-all:
     cargo ci-check

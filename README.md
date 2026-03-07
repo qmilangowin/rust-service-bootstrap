@@ -1,5 +1,7 @@
 # Rust Bootstrap App
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/qmilangowin/rust-service-bootstrap)
+
 Production-grade Rust microservice skeleton with lifecycle management, observability, and Docker support.
 
 ## Architecture

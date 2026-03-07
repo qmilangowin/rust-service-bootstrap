@@ -10,10 +10,10 @@ rust-version = "1.85"
 [workspace.dependencies]
 # Internal crates
 app-core = { path = "crates/app-core" }
-service-config = { path = "crates/service-config" }
-service-core = { path = "crates/service-core" }
-service-service = { path = "crates/service-service" }
-service-store = { path = "crates/service-store" }
+example-config = { path = "crates/example-config" }
+example-core = { path = "crates/example-core" }
+example-service = { path = "crates/example-service" }
+example-store = { path = "crates/example-store" }
 
 # crates.io
 actix-web = "4"
